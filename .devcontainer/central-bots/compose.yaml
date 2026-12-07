@@ -1,0 +1,21 @@
+# App + PostgreSQL só de teste. O banco não publica porta: só o contêiner "app" o alcança.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/typescript-node:22-bookworm
+    command: sleep infinity
+    volumes:
+      - ../../..:/workspaces:cached
+    depends_on:
+      - db
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: centralbots_homolog
+      POSTGRES_USER: centralbots
+      # Rede interna do Codespace, sem porta exposta: dispensa senha (nenhum segredo no Git).
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

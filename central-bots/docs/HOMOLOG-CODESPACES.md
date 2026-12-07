@@ -1,0 +1,43 @@
+# Homologação no GitHub Codespaces (pelo PC)
+
+Branch: `claude/central-bots-codespaces-homolog`. Configuração: `.devcontainer/central-bots/`.
+
+## O que o Codespace monta sozinho
+- Contêiner do app (Node 22) + **PostgreSQL 16 só de teste** em outro contêiner, sem porta exposta.
+  Nada de Neon. Apagou o Codespace, apagou o banco.
+- `central-bots/.env` gerado **dentro** do Codespace (ignorado pelo Git): chave de criptografia e código
+  de primeiro acesso aleatórios; e-mail do dono `dono@homolog.local` (ou o secret `OWNER_EMAIL`, se existir).
+- Travas: `TELEGRAM_LIVE_ACTIONS=false`, `TELEGRAM_SINGLE_TEST_SEND=false`, Consultas desligado,
+  **sem** `CRON_SECRET` (agenda responde 401), sem token de bot, sem webhook, sem Drive, sem e-mail.
+- Painel na porta 3000, **privada** (padrão do Codespaces: só abre logado na sua conta GitHub).
+
+## Passo a passo
+1. **Cota (antes de tudo):** github.com → foto → Settings → *Billing and licensing* → Usage → Codespaces.
+   Sem forma de pagamento cadastrada, o uso para quando a cota grátis acaba. Não cadastre cartão.
+2. Opcional: Settings → Codespaces → *Default idle timeout* = 30 min (desliga sozinho parado).
+3. No repositório: **Code → Codespaces → `…` → New with options…**
+   - Branch: `claude/central-bots-codespaces-homolog`
+   - Dev container configuration: **Central de Bots — homologação**
+   - Machine type: **2-core** (gasta menos cota) → *Create codespace*.
+4. Espere a instalação (5–10 min). No terminal aparece "Pronto…".
+5. Código de primeiro acesso, no terminal: `grep SETUP_CODE central-bots/.env`
+6. Aba **Ports** → porta 3000 "Painel (privado)": confira *Visibility = Private* e clique no globo
+   (abre no navegador). Não mude para Public.
+7. Em `/primeiro-acesso`: cole o código, e-mail `dono@homolog.local`, senha (12+ caracteres, letras e
+   números) duas vezes. Depois disso a página some (404).
+
+## Testes
+| Teste | Como | Esperado |
+|---|---|---|
+| Login | `/login` com e-mail e senha | entra no painel com a faixa "Modo seguro ligado" |
+| Senha errada | senha diferente | continua no login (5 erros bloqueiam por 15 min) |
+| Logout | ícone de sair no topo | volta ao login |
+| Bloqueio sem sessão | depois do logout, abra `/videos` e `/api/painel/status` | login e `401` |
+| Rotas internas | `/api/cron/tick` | `401` |
+| Aba anônima | abra o link numa janela anônima | **tela de login do GitHub** (a porta é privada) |
+
+## Se o painel não abrir
+Terminal: `bash .devcontainer/central-bots/start.sh` e veja `tail -n 50 /tmp/central-bots.log`.
+
+## Ao terminar
+github.com/codespaces → `…` → **Stop codespace** (para de gastar cota). Para descartar o banco: **Delete**.

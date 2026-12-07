@@ -1,0 +1,25 @@
+// Central de Bots — HOMOLOGAÇÃO no GitHub Codespaces.
+// Escolha esta configuração ao criar o Codespace ("Central de Bots — homologação").
+// - PostgreSQL exclusivo de teste roda num contêiner ao lado (sem Neon, sem porta exposta).
+// - Telegram, agenda, convites, cobranças e Consultas ficam desligados.
+// - Nenhum segredo no Git: a chave de criptografia e o código de primeiro acesso são gerados
+//   dentro do Codespace, em central-bots/.env (ignorado pelo Git).
+{
+  "name": "Central de Bots — homologação",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Painel (privado)", "onAutoForward": "notify" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postCreateCommand": "bash .devcontainer/central-bots/setup.sh",
+  "postStartCommand": "bash .devcontainer/central-bots/start.sh",
+  "customizations": {
+    "codespaces": { "openFiles": ["central-bots/docs/HOMOLOG-CODESPACES.md"] },
+    "vscode": { "extensions": ["Prisma.prisma"] }
+  }
+}

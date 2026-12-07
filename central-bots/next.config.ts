@@ -8,8 +8,13 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+// Atrás de um proxy (ex.: porta encaminhada do GitHub Codespaces) o Origin difere do Host.
+// Libera SÓ o host exato informado; sem a variável, nada muda.
+const extraOrigin = process.env.SERVER_ACTIONS_ALLOWED_ORIGIN?.trim();
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  ...(extraOrigin ? { experimental: { serverActions: { allowedOrigins: [extraOrigin] } } } : {}),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
