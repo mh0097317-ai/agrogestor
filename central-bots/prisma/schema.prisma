@@ -1,0 +1,462 @@
+// Central de Bots — painel privado.
+// Tudo que precisa sobreviver a reinícios (fila, pedidos, passes, avisos) mora aqui.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Acesso ao painel ─────────────────────────
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions    AdminSession[]
+  resetTokens PasswordResetToken[]
+}
+
+model AdminSession {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique // sha256 do token do cookie; o token em si nunca é gravado
+  userId     String
+  user       AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+// Tentativas de login por chave (e-mail ou IP) para bloquear força bruta.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String // "owner", "cron", "telegram"
+  action    String
+  target    String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ───────────────────────── Bots e destinos ─────────────────────────
+
+enum BotModule {
+  VIDEOS
+  AFILIADOS
+  CONSULTAS
+}
+
+enum BotEnvironment {
+  TEST // servidor de teste do Telegram (api.telegram.org/bot<token>/test/...)
+  PRODUCTION
+}
+
+enum BotStatus {
+  NOT_CONNECTED
+  CONNECTED
+  PAUSED
+  ERROR
+}
+
+model Bot {
+  id             String         @id @default(cuid())
+  module         BotModule
+  name           String
+  username       String? // preenchido pela verificação (getMe)
+  telegramBotId  String? // id numérico do bot, preenchido pela verificação
+  environment    BotEnvironment @default(TEST)
+  tokenEncrypted String? // AES-256-GCM com APP_ENCRYPTION_KEY; nunca volta para a tela
+  webhookSecret  String? // segredo do cabeçalho X-Telegram-Bot-Api-Secret-Token (cifrado)
+  status         BotStatus      @default(NOT_CONNECTED)
+  paused         Boolean        @default(false)
+  lastCheckAt    DateTime?
+  lastError      String?
+  settings       Json? // configuração individual (horários, fuso, limites)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  destinations     Destination[]
+  batches          ImportBatch[]
+  videos           Video[]
+  affiliateLinks   AffiliateLink[]
+  allowedDomains   AllowedDomain[]
+  processedUpdates ProcessedUpdate[]
+  checks           BotCheck[]
+}
+
+enum DestinationKind {
+  TEST // grupo/canal de homologação
+  FREE // prévia grátis (3 vídeos fixos)
+  VIP // grupo privado do passe
+  AFFILIATE // canal de afiliados
+}
+
+model Destination {
+  id          String          @id @default(cuid())
+  botId       String
+  bot         Bot             @relation(fields: [botId], references: [id], onDelete: Cascade)
+  kind        DestinationKind
+  chatId      String // id numérico (-100...) ou @username
+  title       String?
+  chatType    String? // group, supergroup, channel
+  authorized  Boolean         @default(false) // destino autorizado pelo proprietário
+  permissions Json? // resultado de getChatMember do próprio bot
+  verifiedAt  DateTime?
+  lastError   String?
+  createdAt   DateTime        @default(now())
+
+  posts         ScheduledPost[]
+  affiliatePost AffiliateLink[]
+
+  @@unique([botId, kind, chatId])
+}
+
+model BotCheck {
+  id        String   @id @default(cuid())
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  ok        Boolean
+  summary   String
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([botId, createdAt])
+}
+
+// Atualizações do Telegram já processadas: impede efeito duplicado em reentregas.
+model ProcessedUpdate {
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  updateId  BigInt
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@id([botId, updateId])
+}
+
+// ───────────────────────── Vídeos VIP ─────────────────────────
+
+enum BatchStatus {
+  PREVIEW // importado, aguardando revisão — nada é publicado
+  APPROVED
+  REJECTED
+  PAUSED
+}
+
+model ImportBatch {
+  id                  String      @id @default(cuid())
+  botId               String
+  bot                 Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  source              String // "drive" | "manifest"
+  sourceRef           String? // id da pasta do Drive
+  label               String
+  status              BatchStatus @default(PREVIEW)
+  commercialAttested  Boolean     @default(false) // declaração de uso comercial no momento da aprovação
+  commercialAttestedAt DateTime?
+  createdAt           DateTime    @default(now())
+  approvedAt          DateTime?
+
+  videos Video[]
+}
+
+enum VideoStatus {
+  INVALID // reprovado na verificação (formato, tamanho, download, licença)
+  DUPLICATE
+  PENDING_REVIEW
+  APPROVED // aprovado; aguardando posição na fila
+  PAUSED
+  REJECTED
+  PUBLISHED
+}
+
+enum VideoTier {
+  FREE // um dos 3 grátis fixos
+  VIP
+}
+
+model Video {
+  id               String      @id @default(cuid())
+  botId            String
+  bot              Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  batchId          String
+  batch            ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  sourceFileId     String // id do arquivo no Drive
+  name             String
+  mimeType         String?
+  sizeBytes        BigInt?
+  md5              String?
+  durationSec      Int?
+  canDownload      Boolean     @default(false)
+  commercialLicense Boolean    @default(false) // marca de licença comercial no arquivo (propriedade/descrição)
+  status           VideoStatus @default(PENDING_REVIEW)
+  issues           Json? // [{code, message}]
+  tier             VideoTier   @default(VIP)
+  position         Int? // ordem na fila VIP
+  freeSlot         Int? // 1..3 para os grátis
+  createdAt        DateTime    @default(now())
+
+  posts ScheduledPost[]
+
+  @@index([botId, status])
+  @@index([botId, md5])
+}
+
+enum PostStatus {
+  QUEUED
+  SENDING // reservado por um processo; se ficar preso, vira UNCERTAIN
+  SENT
+  UNCERTAIN // resultado desconhecido: revisar, nunca repetir às cegas
+  FAILED
+  CANCELLED
+  SIMULATED // envio registrado sem chamar o Telegram (modo seguro)
+}
+
+model ScheduledPost {
+  id                String      @id @default(cuid())
+  videoId           String
+  video             Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  destinationId     String
+  destination       Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  slotAt            DateTime? // horário agendado (UTC); null para grátis "assim que possível"
+  status            PostStatus  @default(QUEUED)
+  attempts          Int         @default(0)
+  claimedAt         DateTime?
+  finishedAt        DateTime?
+  telegramMessageId String?
+  error             String?
+  reviewNote        String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  // Um vídeo só é publicado uma vez por destino.
+  @@unique([videoId, destinationId])
+  @@index([status, slotAt])
+  @@index([destinationId, slotAt])
+}
+
+// ───────────────────────── Passe VIP (Telegram Stars) ─────────────────────────
+
+model VipPlan {
+  id           String   @id @default("default")
+  priceStars   Int? // sem valor predefinido: precisa ser configurado
+  durationDays Int      @default(30)
+  title        String   @default("Passe VIP — 30 dias")
+  description  String   @default("Acesso ao grupo VIP por 30 dias. Sem renovação automática.")
+  supportText  String   @default("Suporte de pagamento: responda esta conversa com /suporte e o número do pedido.")
+  updatedAt    DateTime @updatedAt
+}
+
+enum OrderStatus {
+  CREATED
+  PRECHECKOUT_OK // pré-checkout aceito: NÃO libera acesso
+  PAID // evento oficial successful_payment validado
+  REFUNDED
+  REJECTED // evento de pagamento que não bate com o pedido
+  EXPIRED
+}
+
+model VipOrder {
+  id                      String         @id @default(cuid())
+  payload                 String         @unique // invoice_payload único do pedido
+  telegramUserId          BigInt
+  botId                   String
+  environment             BotEnvironment
+  amountStars             Int
+  currency                String         @default("XTR")
+  durationDays            Int
+  status                  OrderStatus    @default(CREATED)
+  telegramPaymentChargeId String?        @unique
+  providerPaymentChargeId String?
+  rejectReason            String?
+  createdAt               DateTime       @default(now())
+  paidAt                  DateTime?
+  refundedAt              DateTime?
+
+  grant VipGrant?
+
+  @@index([telegramUserId])
+}
+
+// Cada pedido pago gera no máximo UM crédito de dias (orderId único).
+model VipGrant {
+  id             String   @id @default(cuid())
+  orderId        String   @unique
+  order          VipOrder @relation(fields: [orderId], references: [id])
+  telegramUserId BigInt
+  days           Int
+  fromDate       DateTime
+  toDate         DateTime
+  reversedAt     DateTime?
+  createdAt      DateTime @default(now())
+}
+
+enum PassStatus {
+  ACTIVE
+  EXPIRED // vencido e acesso removido
+  REFUNDED
+}
+
+model VipPass {
+  telegramUserId  BigInt     @id
+  botId           String
+  environment     BotEnvironment
+  validUntil      DateTime
+  status          PassStatus @default(ACTIVE)
+  accessRemovedAt DateTime?
+  joinedAt        DateTime?
+  updatedAt       DateTime   @updatedAt
+  createdAt       DateTime   @default(now())
+}
+
+model InviteLink {
+  id             String    @id @default(cuid())
+  telegramUserId BigInt
+  orderId        String    @unique
+  destinationId  String
+  name           String // vip-<orderId>: identifica a compra
+  link           String? // preenchido só quando o Telegram cria (modo real)
+  simulated      Boolean   @default(true)
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model JoinDecision {
+  id             String   @id @default(cuid())
+  telegramUserId BigInt
+  chatId         String
+  inviteName     String?
+  approved       Boolean
+  reason         String
+  simulated      Boolean
+  createdAt      DateTime @default(now())
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  SIMULATED
+  FAILED
+}
+
+// Avisos ao cliente com chave única: o mesmo aviso nunca sai duas vezes.
+model Outbox {
+  id             String       @id @default(cuid())
+  dedupeKey      String       @unique
+  botId          String
+  telegramUserId BigInt
+  kind           String
+  text           String
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  lastError      String?
+  createdAt      DateTime     @default(now())
+  sentAt         DateTime?
+
+  @@index([status])
+}
+
+// ───────────────────────── Afiliados ─────────────────────────
+
+model AllowedDomain {
+  id     String @id @default(cuid())
+  botId  String
+  bot    Bot    @relation(fields: [botId], references: [id], onDelete: Cascade)
+  domain String
+
+  @@unique([botId, domain])
+}
+
+enum AffiliateStatus {
+  INVALID
+  DUPLICATE
+  PENDING_REVIEW
+  APPROVED // aprovado pelo proprietário
+  SCHEDULED
+  PAUSED
+  SENT
+  SIMULATED
+  UNCERTAIN
+  FAILED
+}
+
+model AffiliateLink {
+  id             String          @id @default(cuid())
+  botId          String
+  bot            Bot             @relation(fields: [botId], references: [id], onDelete: Cascade)
+  destinationId  String?
+  destination    Destination?    @relation(fields: [destinationId], references: [id])
+  url            String
+  normalizedUrl  String
+  domain         String
+  title          String
+  priceText      String? // só publicado com priceConfirmedAt
+  priceConfirmedAt DateTime?
+  status         AffiliateStatus @default(PENDING_REVIEW)
+  issues         Json?
+  scheduledAt    DateTime?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  messageId      String?
+  createdAt      DateTime        @default(now())
+
+  @@unique([botId, normalizedUrl])
+}
+
+// ───────────────────────── Consultas ─────────────────────────
+// Área do titular: cada registro pertence a um titular; o acesso é sempre filtrado por ele.
+
+model HolderAccount {
+  id        String         @id @default(cuid())
+  label     String
+  createdAt DateTime       @default(now())
+  records   HolderRecord[]
+}
+
+model HolderRecord {
+  id        String        @id @default(cuid())
+  holderId  String
+  holder    HolderAccount @relation(fields: [holderId], references: [id], onDelete: Cascade)
+  title     String
+  data      Json
+  createdAt DateTime      @default(now())
+
+  @@index([holderId])
+}
+
+// Trava de execução do agendador (evita dois "ticks" simultâneos processando a mesma coisa).
+model JobLock {
+  name      String   @id
+  lockedAt  DateTime
+  lockedBy  String
+}
