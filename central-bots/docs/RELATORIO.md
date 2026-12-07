@@ -27,7 +27,7 @@ Testado localmente com servidor de produção (`next build && next start`) e Pos
 - Layout escuro, azul nos botões principais, pensado para iPhone (menu inferior, campos de 16 px,
   área segura do notch) e com menu lateral no computador. Telas em `docs/telas/`.
 
-Testes: **39 testes de regra** (`npm test`) + **14 verificações de navegador** em iPhone 14 emulado
+Testes: **42 testes de regra** (`npm test`) + **14 verificações de navegador** em iPhone 14 emulado
 (`tests/e2e/acesso.e2e.mjs`), todos passando.
 
 ## 2. O que foi simulado

@@ -48,7 +48,7 @@ Requisitos: Node 20.9+ e PostgreSQL.
 ```bash
 cd central-bots
 npm install
-cp .env.example .env        # preencha DATABASE_URL, OWNER_EMAIL, APP_ENCRYPTION_KEY, CRON_SECRET
+cp .env.example .env        # preencha DATABASE_URL(_UNPOOLED), OWNER_EMAIL, APP_ENCRYPTION_KEY, CRON_SECRET
 npx prisma migrate deploy
 npm run owner:create        # pede a senha sem eco (mín. 12 caracteres, letras e números)
 npm run demo:seed           # opcional: dados FICTÍCIOS para ver o painel
@@ -58,8 +58,9 @@ npm run dev                 # http://localhost:3000
 Testes:
 
 ```bash
-TEST_DATABASE_URL=postgresql://.../centralbots_test npx prisma migrate deploy   # banco só de teste
-npm test                    # 39 testes de regra (auth, fila, VIP, afiliados, consultas, webhook)
+export TEST_DATABASE_URL=postgresql://.../centralbots_test   # banco só de teste (é apagado)
+DATABASE_URL=$TEST_DATABASE_URL DATABASE_URL_UNPOOLED=$TEST_DATABASE_URL npx prisma migrate deploy
+npm test                    # 42 testes de regra (auth, fila, VIP, afiliados, consultas, webhook)
 BASE_URL=http://localhost:3000 OWNER_EMAIL=... E2E_PASSWORD=... node tests/e2e/acesso.e2e.mjs
 ```
 
@@ -67,22 +68,18 @@ O teste de navegador emula um iPhone 14, confere o bloqueio sem login e grava as
 
 ## Nuvem (sem habilitar plano pago)
 
-Nada foi publicado nem contratado nesta entrega. Caminho sugerido, todo em planos gratuitos:
+Hospedagem escolhida: **Vercel + Neon**. Passo a passo (feito pelo iPhone):
+[`docs/DEPLOY-VERCEL-NEON.md`](docs/DEPLOY-VERCEL-NEON.md).
 
-1. **Banco**: um projeto PostgreSQL gratuito (Neon ou Supabase). Copie a *connection string* para `DATABASE_URL`.
-2. **App**: importar o repositório num provedor de Next.js (ex.: Vercel), com *Root Directory* = `central-bots`.
-   Build: `npm run build`. Rodar `npx prisma migrate deploy` uma vez (ex.: comando de build `prisma migrate deploy && npm run build`).
-3. **Variáveis**: as de `.env.example`, definidas no painel do provedor (dá para fazer pelo iPhone).
-   Gere `APP_ENCRYPTION_KEY`, `CRON_SECRET` e `SETUP_CODE` como valores longos e aleatórios.
-4. **Conta do proprietário**: abra `/primeiro-acesso`, informe o `SETUP_CODE`, o e-mail de `OWNER_EMAIL`
-   e a senha. A página se desativa sozinha quando a conta existe. Depois, apague `SETUP_CODE`.
-5. **Agendador** (posts às 12h/19h, avisos, vencimentos): chamar `/api/cron/tick` a cada 5 minutos com
-   `Authorization: Bearer <CRON_SECRET>`.
+Resumo: projeto na Vercel com *Root Directory* `central-bots` e build `npm run vercel-build`
+(gera o Prisma, aplica migrações e compila); banco Neon com `DATABASE_URL` (pool) e
+`DATABASE_URL_UNPOOLED` (direta); variáveis de `.env.example`; conta criada em `/primeiro-acesso`;
+agendador chamando `/api/cron/tick` a cada 5 min.
 
 ### Limites que você precisa saber
 
-- **Cron do Vercel Hobby** roda no máximo 1 vez por dia por tarefa e pode atrasar até 1 hora:
-  não serve para 12h/19h em ponto. O `vercel.json` traz duas tarefas diárias só como reserva.
+- **Cron no plano gratuito da Vercel** pode ter frequência limitada e atraso: confira em
+  Settings → Cron Jobs. O `vercel.json` traz duas tarefas diárias (12h e 19h de Brasília) só como reserva.
   Use um agendador externo gratuito a cada 5 min (cron-job.org, GitHub Actions `schedule`, ou
   `pg_cron` + `pg_net` no Supabase). O ciclo tolera atraso de até 30 min por horário
   (`graceMinutes`); passou disso, o vídeo vai para o próximo horário livre, sem rajada.

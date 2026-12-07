@@ -15,12 +15,15 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb);
 }
 
+// Aceita 32 bytes em base64 OU uma frase-senha longa (>= 32 caracteres, ex.: senha forte
+// sugerida pelo iPhone), convertida em 32 bytes por SHA-256. Guarde o valor: trocar a chave
+// torna ilegíveis os tokens já salvos.
 function key(): Buffer {
-  const raw = process.env.APP_ENCRYPTION_KEY;
+  const raw = process.env.APP_ENCRYPTION_KEY?.trim();
   if (!raw) throw new Error("APP_ENCRYPTION_KEY não configurada");
-  const k = Buffer.from(raw, "base64");
-  if (k.length !== 32) throw new Error("APP_ENCRYPTION_KEY precisa ter 32 bytes em base64");
-  return k;
+  if (/^[A-Za-z0-9+/]{43}=$/.test(raw)) return Buffer.from(raw, "base64");
+  if (raw.length >= 32) return createHash("sha256").update(raw, "utf8").digest();
+  throw new Error("APP_ENCRYPTION_KEY curta demais: use pelo menos 32 caracteres.");
 }
 
 // AES-256-GCM: v1.<iv>.<tag>.<dados>

@@ -12,7 +12,9 @@
     "db:migrate": "prisma migrate dev",
     "owner:create": "tsx scripts/owner.ts create",
     "owner:reset-password": "tsx scripts/owner.ts reset",
-    "demo:seed": "tsx scripts/demo-seed.ts"
+    "demo:seed": "tsx scripts/demo-seed.ts",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate && prisma migrate deploy && next build"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"
@@ -41,5 +43,8 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }
