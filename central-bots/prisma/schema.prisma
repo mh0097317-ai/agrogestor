@@ -2,7 +2,9 @@
 // Tudo que precisa sobreviver a reinícios (fila, pedidos, passes, avisos) mora aqui.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+  engineType      = "client" // sem motor nativo: roda em Node e no Cloudflare Worker (via @prisma/adapter-pg)
 }
 
 datasource db {
