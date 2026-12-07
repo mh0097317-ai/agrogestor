@@ -85,10 +85,13 @@ async function verifyDestination(api: ReturnType<typeof readApi>, botTelegramId:
     const chat = await api.call<{ id: number; type: string; title?: string; username?: string }>("getChat", { chat_id: d.chatId });
     const member = await api.call<ChatMember>("getChatMember", { chat_id: d.chatId, user_id: botTelegramId });
     const checks = requiredPermissions(d.kind, chat.type, member);
-    if (d.kind === "VIP") {
-      const priv = checks.find((c) => c.key === "private")!;
-      priv.ok = !chat.username;
-      priv.required = true;
+    if (d.kind === "VIP" || d.kind === "TEST") {
+      // Grupo de teste e grupo VIP precisam ser privados (sem @username público).
+      const priv = checks.find((c) => c.key === "private");
+      if (priv) {
+        priv.ok = !chat.username;
+        priv.required = true;
+      } else checks.push({ key: "private", label: "Chat é privado (sem @username público)", ok: !chat.username, required: true });
     }
     const ok = checks.filter((c) => c.required).every((c) => c.ok);
     return { id: d.id, kind: d.kind, chatId: d.chatId, title: chat.title, chatType: chat.type, ok, checks, publicUsername: chat.username };

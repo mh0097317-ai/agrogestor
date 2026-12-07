@@ -18,6 +18,7 @@ Checklist: [`docs/CHECKLIST-INTEGRACAO.md`](docs/CHECKLIST-INTEGRACAO.md)
 |---|---|---|
 | App | Next.js 16 (App Router, Server Actions) | painel + API + webhook num só deploy serverless |
 | Banco | PostgreSQL (Prisma) | fila, pedidos e passes sobrevivem a reinícios; travas e chaves únicas no banco |
+| Envio único de validação | `TELEGRAM_SINGLE_TEST_SEND=true` + `OWNER_TELEGRAM_ID` | 1 vídeo, 1 grupo de TESTE privado, 1 vez; não libera fila, cobrança nem convites (ver docs/DEPLOY-VERCEL-NEON.md §7b) |
 | Agendador | `GET/POST /api/cron/tick` com `Authorization: Bearer CRON_SECRET` | qualquer agendador externo serve; rodar duas vezes não duplica nada |
 | Telegram | Bot API por HTTP, webhook `/api/telegram/<botId>` com `secret_token` próprio de cada bot | nada depende do seu PC |
 | Drive | conta de serviço, escopo `drive.readonly` | lê só a pasta que você compartilhar com ela |
@@ -79,7 +80,7 @@ agendador chamando `/api/cron/tick` a cada 5 min.
 ### Limites que você precisa saber
 
 - **Cron no plano gratuito da Vercel** pode ter frequência limitada e atraso: confira em
-  Settings → Cron Jobs. O `vercel.json` traz duas tarefas diárias (12h e 19h de Brasília) só como reserva.
+  Settings → Cron Jobs. O `vercel.json` não registra tarefas: a agenda fica desligada até você decidir.
   Use um agendador externo gratuito a cada 5 min (cron-job.org, GitHub Actions `schedule`, ou
   `pg_cron` + `pg_net` no Supabase). O ciclo tolera atraso de até 30 min por horário
   (`graceMinutes`); passou disso, o vídeo vai para o próximo horário livre, sem rajada.

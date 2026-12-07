@@ -45,3 +45,22 @@ export async function act<T>(
   const result = await factory(bot).call<T>(method, params, opts);
   return { simulated: false, result };
 }
+
+// ─────────── Envio único de validação ───────────
+// Liberado SÓ por TELEGRAM_SINGLE_TEST_SEND=true e SÓ para sendVideo chamado por
+// lib/videos/single-test.ts. Não altera isLive(): cobrança, convites, fila e avisos seguem simulados.
+let singleOverride: boolean | null = null;
+export function __setSingleTestSend(v: boolean | null) {
+  singleOverride = v;
+}
+export function singleTestSendEnabled(): boolean {
+  return singleOverride ?? process.env.TELEGRAM_SINGLE_TEST_SEND === "true";
+}
+export async function actSingleTestVideo(
+  bot: Pick<Bot, "id" | "tokenEncrypted" | "environment">,
+  params: { chat_id: string; video: string },
+): Promise<GateResult<{ message_id: number }>> {
+  if (!singleTestSendEnabled()) return { simulated: true, method: "sendVideo" };
+  const result = await factory(bot).call<{ message_id: number }>("sendVideo", { ...params, supports_streaming: true }, { timeoutMs: 60_000 });
+  return { simulated: false, result };
+}

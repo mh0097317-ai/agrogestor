@@ -461,3 +461,37 @@ model JobLock {
   lockedAt  DateTime
   lockedBy  String
 }
+
+// ───────────────────────── Envio único de validação ─────────────────────────
+// Vídeos que o PROPRIETÁRIO mandou ao bot no privado (lidos por getUpdates, sem webhook).
+model TestClip {
+  id           String   @id @default(cuid())
+  botId        String
+  fileId       String
+  fileUniqueId String
+  durationSec  Int?
+  sizeBytes    Int?
+  mimeType     String?
+  caption      String?
+  receivedAt   DateTime
+  createdAt    DateTime @default(now())
+
+  sends TestSend[]
+
+  @@unique([botId, fileUniqueId])
+}
+
+// Cada destino de TESTE aceita no máximo UM envio real (realSlot = destinationId).
+model TestSend {
+  id            String   @id @default(cuid())
+  botId         String
+  destinationId String
+  clipId        String
+  clip          TestClip @relation(fields: [clipId], references: [id])
+  simulated     Boolean
+  realSlot      String?  @unique
+  status        String // SENT | SIMULATED | FAILED | UNCERTAIN
+  messageId     String?
+  error         String?
+  createdAt     DateTime @default(now())
+}

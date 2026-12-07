@@ -8,6 +8,7 @@ import { requireOwner } from "@/lib/session";
 import { redact } from "@/lib/crypto";
 import * as bots from "@/lib/bots";
 import * as videos from "@/lib/videos/service";
+import * as single from "@/lib/videos/single-test";
 import * as vip from "@/lib/vip/service";
 import * as aff from "@/lib/affiliates";
 import { verifyBot } from "@/lib/telegram/verify";
@@ -185,11 +186,19 @@ export async function resolvePostAction(f: FormData) {
   });
 }
 
-export async function testVideoAction(f: FormData) {
+export async function fetchTestClipsAction(f: FormData) {
   await run("/videos", async () => {
-    if (f.get("confirm") !== "on") throw new Error("Marque a confirmação para enviar o vídeo de teste.");
-    const r = await videos.sendSingleTestVideo(s(f, "videoId"));
-    return r === "simulado" ? "Modo seguro: envio de teste registrado como SIMULADO." : "Vídeo de teste enviado ao destino de TESTE.";
+    const r = await single.fetchOwnerClips(s(f, "botId"));
+    return r.added ? `${r.added} vídeo(s) seu(s) encontrado(s). Nada foi enviado.` : "Nenhum vídeo novo seu no privado do bot. Nada foi enviado.";
+  });
+}
+
+export async function sendTestClipAction(f: FormData) {
+  await run("/videos", async () => {
+    const r = await single.sendSingleTestClip(s(f, "clipId"), { confirm: f.get("confirm") === "on" });
+    return r === "simulado"
+      ? "Envio único desligado no servidor: registrado como SIMULADO, nada saiu."
+      : "Vídeo enviado ao grupo de TESTE. O envio único deste grupo foi usado.";
   });
 }
 

@@ -7,7 +7,9 @@ import { Badge, BotStatusBadge, Button, Card, Empty, Field, Flash, inputClass, P
 import { formatLocal } from "@/lib/videos/slots";
 import { videoSettings } from "@/lib/config";
 import { driveConfigured } from "@/lib/drive";
-import { importDriveAction, importManifestAction, moveVideoAction, pauseBotAction, pauseVideoAction, resolvePostAction, testVideoAction } from "@/app/actions/painel";
+import { singleTestStatus, ownerTelegramId } from "@/lib/videos/single-test";
+import { singleTestSendEnabled } from "@/lib/telegram/gate";
+import { importDriveAction, importManifestAction, moveVideoAction, pauseBotAction, pauseVideoAction, resolvePostAction, fetchTestClipsAction, sendTestClipAction } from "@/app/actions/painel";
 
 const SAMPLE = JSON.stringify(
   [
@@ -37,7 +39,8 @@ export default async function VideosPage(props: PageProps<"/videos">) {
     );
   }
   const s = videoSettings(bot.settings);
-  const [batches, queue, free, review, history, testable] = await Promise.all([
+  const single = await singleTestStatus(bot.id);
+  const [batches, queue, free, review, history] = await Promise.all([
     prisma.importBatch.findMany({ where: { botId: bot.id }, orderBy: { createdAt: "desc" }, take: 6, include: { _count: { select: { videos: true } } } }),
     prisma.video.findMany({
       where: { botId: bot.id, tier: "VIP", status: { in: ["APPROVED", "PAUSED"] }, posts: { none: { status: { in: ["SENT", "SIMULATED", "UNCERTAIN", "SENDING", "FAILED"] }, destination: { kind: "VIP" } } } },
@@ -48,11 +51,9 @@ export default async function VideosPage(props: PageProps<"/videos">) {
     prisma.video.findMany({ where: { botId: bot.id, tier: "FREE" }, orderBy: { freeSlot: "asc" }, include: { posts: true } }),
     prisma.scheduledPost.findMany({ where: { destination: { botId: bot.id }, status: { in: ["UNCERTAIN", "FAILED"] }, reviewNote: null }, include: { video: true, destination: true } }),
     prisma.scheduledPost.findMany({ where: { destination: { botId: bot.id }, status: { in: ["SENT", "SIMULATED"] } }, orderBy: { finishedAt: "desc" }, take: 8, include: { video: true, destination: true } }),
-    prisma.video.findMany({ where: { botId: bot.id, status: { in: ["APPROVED", "PENDING_REVIEW"] } }, take: 20, orderBy: { createdAt: "desc" } }),
   ]);
   const vip = bot.destinations.find((d) => d.kind === "VIP");
   const next = queue.find((v) => v.posts[0]?.slotAt)?.posts[0];
-  const testDest = bot.destinations.find((d) => d.kind === "TEST" && d.authorized && d.verifiedAt);
   const kindLabel = { VIP: "Grupo VIP", FREE: "Prévia grátis", TEST: "Teste", AFFILIATE: "Canal" } as const;
 
   return (
@@ -244,26 +245,57 @@ export default async function VideosPage(props: PageProps<"/videos">) {
       </Card>
 
       <Card>
-        <SectionTitle>Validar com 1 vídeo real</SectionTitle>
-        <p className="mb-3 text-sm text-muted">Envia um único vídeo para o destino de TESTE. Só sai de verdade com a trava de envios liberada no servidor.</p>
-        {testDest && testable.length ? (
-          <form action={testVideoAction} className="space-y-3">
-            <select name="videoId" className={inputClass}>
-              {testable.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-            <label className="flex items-start gap-2 text-sm text-muted">
-              <input type="checkbox" name="confirm" className="mt-1 h-4 w-4 accent-[#3b82f6]" /> Confirmo o envio de 1 vídeo para o destino de teste.
-            </label>
-            <Button variant="secondary" full>
-              Enviar vídeo de teste
-            </Button>
-          </form>
+        <SectionTitle>Envio único de validação</SectionTitle>
+        <div className="mb-3 space-y-1 text-sm text-muted">
+          <p>Manda <b className="text-ink">um único vídeo</b> para o grupo de TESTE privado e autorizado. Não liga fila, cobrança, convites nem postagem automática.</p>
+          <p>
+            Trava do servidor:{" "}
+            {singleTestSendEnabled() ? <Badge tone="warn">liberada para 1 envio</Badge> : <Badge tone="ok">desligada (simula)</Badge>}
+            {!ownerTelegramId() && <span className="ml-1">· falta OWNER_TELEGRAM_ID</span>}
+          </p>
+        </div>
+        {!single.dest ? (
+          <Empty>Cadastre, autorize e verifique um grupo de TESTE privado em Bots.</Empty>
+        ) : single.used ? (
+          <Empty>Envio único já usado neste grupo ({single.used.status}). Para outro teste, cadastre outro grupo de teste.</Empty>
         ) : (
-          <Empty>Precisa de um destino de TESTE autorizado e verificado e de um vídeo válido.</Empty>
+          <>
+            <form action={fetchTestClipsAction} className="mb-3">
+              <input type="hidden" name="botId" value={bot.id} />
+              <p className="mb-2 text-xs text-muted">1) No Telegram, mande o vídeo (MP4) para o bot no privado. 2) Toque abaixo: o painel só lê, não envia nada.</p>
+              <Button variant="secondary" full>
+                Buscar vídeos que eu mandei ao bot
+              </Button>
+            </form>
+            {single.clips.length ? (
+              <form action={sendTestClipAction} className="space-y-3">
+                <select name="clipId" className={inputClass}>
+                  {single.clips.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {formatLocal(c.receivedAt, s.timezone)} · {c.durationSec ?? "?"}s{c.caption ? ` · ${c.caption.slice(0, 30)}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <label className="flex items-start gap-2 text-sm text-muted">
+                  <input type="checkbox" name="confirm" className="mt-1 h-4 w-4 accent-[#3b82f6]" /> Confirmo: enviar 1 vídeo para o grupo de teste &quot;{single.dest.title ?? single.dest.chatId}&quot;. Não poderá ser repetido.
+                </label>
+                <Button variant="secondary" full>
+                  Enviar o vídeo único
+                </Button>
+              </form>
+            ) : (
+              <Empty>Nenhum vídeo seu recebido pelo bot ainda.</Empty>
+            )}
+          </>
+        )}
+        {single.history.length > 0 && (
+          <div className="mt-3 text-xs text-muted">
+            {single.history.map((h) => (
+              <div key={h.id}>
+                {formatLocal(h.createdAt, s.timezone)} · {h.simulated ? "simulado" : h.status}
+              </div>
+            ))}
+          </div>
         )}
       </Card>
     </div>

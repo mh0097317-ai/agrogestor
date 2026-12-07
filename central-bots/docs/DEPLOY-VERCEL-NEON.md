@@ -86,16 +86,29 @@ Depois de salvar, **Deployments → ⋯ → Redeploy**.
 **Recuperação de senha ainda não funciona** nesse ponto: nenhum canal (e-mail ou Telegram) está
 configurado. A tela avisa isso. Até configurar um canal, guarde bem a senha.
 
-## 7. Agendador (só quando for ligar a agenda)
+## 7. Agendador (desligado na homologação)
 
-O painel faz o trabalho agendado em `APP_URL/api/cron/tick`, que exige o cabeçalho
-`Authorization: Bearer <CRON_SECRET>`.
-- O `vercel.json` já registra duas execuções diárias (15:00 e 22:00 UTC = 12h e 19h de Brasília).
-  No plano gratuito, a Vercel pode limitar a frequência e atrasar o horário: confira em
-  Settings → Cron Jobs depois do deploy de produção. Elas ficam como reserva.
-- Para os horários em ponto, use um agendador externo gratuito chamando a URL a cada 5 minutos
-  com esse cabeçalho (ex.: cron-job.org, que aceita cabeçalhos personalizados). Rodar várias vezes não
-  duplica nada.
+O `vercel.json` **não** registra execuções agendadas: nada roda sozinho. A rota
+`APP_URL/api/cron/tick` responde 401 enquanto `CRON_SECRET` não existir (não cadastre na homologação).
+Quando decidir ligar a agenda: cadastre `CRON_SECRET` (16+ caracteres) e use um agendador externo
+gratuito chamando a URL a cada 5 minutos com `Authorization: Bearer <CRON_SECRET>`
+(ex.: cron-job.org). Rodar várias vezes não duplica nada.
+
+## 7b. Envio único de validação (1 vídeo, 1 grupo de teste)
+
+Serve para ver um vídeo real chegando, sem ligar mais nada.
+1. Crie um grupo **privado** no Telegram (sem @username), adicione o bot como administrador.
+2. Painel → Bots → bot de vídeos: cadastre o token, cadastre o grupo como **TESTE**, autorize e toque
+   em **Verificar** (só leitura; precisa ficar "privado ✓").
+3. Vercel → Settings → Environment Variables (Preview): `OWNER_TELEGRAM_ID` = seu ID numérico do
+   Telegram e `TELEGRAM_SINGLE_TEST_SEND` = `true`. Redeploy.
+4. No Telegram, mande um MP4 ao bot no privado. Painel → Vídeos → "Buscar vídeos que eu mandei ao bot"
+   (só lê). Escolha o vídeo, marque a confirmação e toque em "Enviar o vídeo único".
+5. Volte `TELEGRAM_SINGLE_TEST_SEND` para `false` e faça redeploy.
+
+`TELEGRAM_LIVE_ACTIONS` continua `false` o tempo todo: fila, cobrança, convites e avisos seguem
+simulados. Cada grupo de teste aceita **um** envio real; se o resultado for incerto, confira no grupo
+e não repita.
 
 ## 8. Antes de vender (decisão sua)
 

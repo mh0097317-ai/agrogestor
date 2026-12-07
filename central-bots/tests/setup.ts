@@ -10,13 +10,15 @@ process.env.APP_ENCRYPTION_KEY = randomBytes(32).toString("base64");
 process.env.TELEGRAM_LIVE_ACTIONS = "false";
 
 const { prisma } = await import("@/lib/db");
-const { __setTelegramFactory } = await import("@/lib/telegram/gate");
+const { __setTelegramFactory, __setSingleTestSend } = await import("@/lib/telegram/gate");
 const { __setDriveSource } = await import("@/lib/drive");
 
 beforeEach(async () => {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
   __setTelegramFactory(null, false);
+  __setSingleTestSend(false);
+  process.env.OWNER_TELEGRAM_ID = "777000111";
   __setDriveSource(null);
 });
 
