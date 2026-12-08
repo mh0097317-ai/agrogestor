@@ -41,3 +41,14 @@ Terminal: `bash .devcontainer/central-bots/start.sh` e veja `tail -n 50 /tmp/cen
 
 ## Ao terminar
 github.com/codespaces → `…` → **Stop codespace** (para de gastar cota). Para descartar o banco: **Delete**.
+
+## Bot de vídeos (@CentralVideosVIPMHBot) — só verificação, nada é enviado
+1. Painel → **Bots** → cadastre: Módulo *Vídeos VIP*, Servidor do Telegram **Principal**.
+   (Bot criado no @BotFather do app normal não existe no servidor de testes.)
+2. Abra o bot → **Token do bot**: cole o token do @BotFather e salve. Ele é cifrado com a chave do
+   Codespace e gravado só no banco de teste; não vai para Git, tela, log nem chat.
+3. **Verificar (sem enviar nada)**: usa só getMe/getWebhookInfo/getChat/getChatMember. O aviso mostra
+   "Telegram respondeu @…" e o topo da página passa a exibir o @ do bot.
+4. Grupo de teste: crie um grupo **privado** (sem @), adicione o bot como **administrador** com
+   permissão de *postar/enviar mensagens*. Em **Destinos**, cadastre o ID do grupo (-100…) como *Teste*,
+   **Autorize** e **Verifique** de novo. Todas as permissões obrigatórias devem ficar verdes.

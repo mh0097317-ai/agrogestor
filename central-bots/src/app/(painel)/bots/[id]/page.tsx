@@ -8,6 +8,7 @@ import { formatLocal } from "@/lib/videos/slots";
 import { videoSettings } from "@/lib/config";
 import type { PermissionCheck } from "@/lib/telegram/verify";
 import {
+  botEnvironmentAction,
   addDestinationAction,
   authorizeDestinationAction,
   pauseBotAction,
@@ -30,7 +31,7 @@ export default async function BotPage(props: PageProps<"/bots/[id]">) {
   const s = videoSettings(bot.settings);
   return (
     <div className="space-y-4">
-      <PageHeader title={bot.name} subtitle={`${bot.environment === "TEST" ? "Ambiente de teste" : "Produção"}${bot.username ? ` · @${bot.username}` : ""}`} back="/bots" />
+      <PageHeader title={bot.name} subtitle={`${bot.environment === "TEST" ? "Servidor de testes do Telegram" : "Servidor principal do Telegram"}${bot.username ? ` · @${bot.username}` : ""}`} back="/bots" />
       <Flash ok={ok} erro={erro} />
 
       <Card>
@@ -57,6 +58,21 @@ export default async function BotPage(props: PageProps<"/bots/[id]">) {
             </Button>
           </form>
         </div>
+      </Card>
+
+      <Card>
+        <SectionTitle>Servidor do Telegram</SectionTitle>
+        <p className="mb-3 text-sm text-muted">
+          Bot criado no @BotFather do app normal precisa do servidor <b>principal</b>. O de testes só reconhece bots criados no Telegram de teste. Isso não liga envio nenhum.
+        </p>
+        <form action={botEnvironmentAction} className="flex gap-2">
+          <input type="hidden" name="botId" value={bot.id} />
+          <select name="environment" defaultValue={bot.environment} className={inputClass}>
+            <option value="PRODUCTION">Principal</option>
+            <option value="TEST">Servidor de testes</option>
+          </select>
+          <Button variant="secondary">Salvar</Button>
+        </form>
       </Card>
 
       <Card>

@@ -99,3 +99,27 @@ describe("webhook", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("servidor do Telegram do bot", () => {
+  it("troca de servidor zera a verificação e não envia nada", async () => {
+    const { prisma } = await import("@/lib/db");
+    const { setBotEnvironment } = await import("@/lib/bots");
+    const { verifyBot } = await import("@/lib/telegram/verify");
+    const { fakeTelegram, makeVideoBot } = await import("./helpers");
+    const bot = await makeVideoBot({ vip: false, free: false, test: true });
+    const calls = fakeTelegram(false, {
+      getMe: () => ({ id: 1, username: "CentralVideosVIPMHBot", can_join_groups: true }),
+      getWebhookInfo: () => ({ url: "" }),
+      getChat: () => ({ id: -1003333333333, type: "supergroup", title: "Teste" }),
+      getChatMember: () => ({ status: "administrator", can_post_messages: true, can_invite_users: true, can_restrict_members: true }),
+    });
+    const r = await verifyBot(bot.id);
+    expect(r.bot?.username).toBe("CentralVideosVIPMHBot");
+    expect(calls.every((c) => ["getMe", "getWebhookInfo", "getChat", "getChatMember"].includes(c.method))).toBe(true);
+    await setBotEnvironment(bot.id, "PRODUCTION");
+    const b = await prisma.bot.findUniqueOrThrow({ where: { id: bot.id }, include: { destinations: true } });
+    expect(b.environment).toBe("PRODUCTION");
+    expect(b.username).toBeNull();
+    expect(b.destinations.every((d) => d.verifiedAt === null)).toBe(true);
+  });
+});

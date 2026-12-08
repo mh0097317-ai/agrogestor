@@ -25,6 +25,17 @@ export async function setBotToken(botId: string, token: string) {
   await audit("owner", "bot.token.set", botId); // o token nunca vai para o log
 }
 
+// Troca o servidor do Telegram do bot (principal ou de testes). Não liga envio nenhum:
+// envios reais continuam presos ao TELEGRAM_LIVE_ACTIONS. Zera a verificação anterior.
+export async function setBotEnvironment(botId: string, environment: "TEST" | "PRODUCTION") {
+  await prisma.bot.update({
+    where: { id: botId },
+    data: { environment, username: null, lastCheckAt: null, lastError: null, status: "NOT_CONNECTED" },
+  });
+  await prisma.destination.updateMany({ where: { botId }, data: { verifiedAt: null } });
+  await audit("owner", "bot.environment", botId, { environment });
+}
+
 export async function setBotPaused(botId: string, paused: boolean) {
   const bot = await prisma.bot.findUniqueOrThrow({ where: { id: botId } });
   await prisma.bot.update({

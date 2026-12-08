@@ -54,10 +54,10 @@ export default async function BotsPage(props: PageProps<"/bots">) {
           <Field label="Nome no painel">
             <input name="name" required maxLength={60} placeholder="Ex.: Bot de vídeos" className={inputClass} />
           </Field>
-          <Field label="Ambiente" hint="Teste usa o servidor de testes do Telegram (contas e Stars de teste).">
-            <select name="environment" className={inputClass} defaultValue="TEST">
-              <option value="TEST">Teste (recomendado agora)</option>
-              <option value="PRODUCTION">Produção</option>
+          <Field label="Servidor do Telegram" hint="Bot criado no @BotFather do app normal = servidor principal. Em qualquer opção, envios reais seguem travados pelo Modo seguro.">
+            <select name="environment" className={inputClass} defaultValue="PRODUCTION">
+              <option value="PRODUCTION">Principal (bot criado no app normal do Telegram)</option>
+              <option value="TEST">Servidor de testes (só bots criados no Telegram de teste)</option>
             </select>
           </Field>
           <Button full>Cadastrar bot</Button>

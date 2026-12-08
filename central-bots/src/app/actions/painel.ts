@@ -54,7 +54,17 @@ export async function verifyBotAction(f: FormData) {
   const id = s(f, "botId");
   await run(`/bots/${id}`, async () => {
     const r = await verifyBot(id);
-    return r.ok ? "Bot e destinos conferidos (nenhuma mensagem enviada)." : `Verificação com pendências: ${r.error ?? "veja as permissões abaixo"}`;
+    const who = r.bot?.username ? `Telegram respondeu @${r.bot.username}. ` : "";
+    return r.ok ? `${who}Bot e destinos conferidos (nenhuma mensagem enviada).` : `${who}Verificação com pendências: ${r.error ?? "veja as permissões abaixo"}`;
+  });
+}
+
+export async function botEnvironmentAction(f: FormData) {
+  const id = s(f, "botId");
+  await run(`/bots/${id}`, async () => {
+    const env = s(f, "environment") === "TEST" ? "TEST" : "PRODUCTION";
+    await bots.setBotEnvironment(id, env);
+    return env === "PRODUCTION" ? "Servidor principal do Telegram selecionado. Verifique de novo." : "Servidor de testes do Telegram selecionado. Verifique de novo.";
   });
 }
 
