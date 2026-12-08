@@ -189,3 +189,19 @@ describe("OfertApp somente leitura", async () => {
     expect((await ofertAppStatus()).configured).toBe(false);
   });
 });
+
+describe("receber mensagens sem webhook", async () => {
+  const { pollUpdates } = await import("@/lib/telegram/poll");
+  it("trata /video de outra pessoa, confirma a leitura e não repete", async () => {
+    const bot = await libraryOf(2);
+    const batch = [{ update_id: 10, message: { message_id: 1, chat: { id: 5001, type: "private" }, from: { id: 5001 }, date: 1_796_000_000, text: "/video" } }];
+    const calls = fakeTelegram(false, { getUpdates: (p) => (p.offset ? [] : batch) });
+    const r = await pollUpdates(bot.id);
+    expect(r.read).toBe(1);
+    expect(r.error).toBeNull();
+    expect(await prisma.videoView.count({ where: { telegramUserId: 5001n, status: "SIMULATED" } })).toBe(1);
+    expect(calls.filter((c) => c.method === "getUpdates").at(-1)!.params.offset).toBe(11);
+    await pollUpdates(bot.id); // mesma atualização de novo: ignorada
+    expect(await prisma.videoView.count()).toBe(1);
+  });
+});

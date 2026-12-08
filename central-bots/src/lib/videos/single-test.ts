@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { audit } from "../audit";
 import { redact } from "../crypto";
-import { readApi, actSingleTestVideo } from "../telegram/gate";
+import { actSingleTestVideo } from "../telegram/gate";
 import { TelegramUncertainError } from "../telegram/api";
 import type { PermissionCheck } from "../telegram/verify";
 
@@ -16,20 +16,18 @@ export function ownerTelegramId(): string | null {
 type Upd = { update_id: number; message?: { chat: { id: number; type: string }; from?: { id: number }; date: number; caption?: string; video?: Vid; document?: Vid } };
 type Vid = { file_id: string; file_unique_id: string; duration?: number; file_size?: number; mime_type?: string };
 
-// Lê (getUpdates) os vídeos que o PROPRIETÁRIO mandou ao bot no privado.
-// Mensagens de outras pessoas são descartadas sem gravar nada. Não envia mensagem alguma.
+// Lê (getUpdates) as mensagens do bot. Vídeos do PROPRIETÁRIO no privado viram clipes; as demais
+// mensagens (ex.: /video de outras pessoas) recebem o tratamento normal, sem envio real com o Modo seguro.
 export async function fetchOwnerClips(botId: string) {
   const owner = ownerTelegramId();
-  if (!owner) throw new Error("Defina OWNER_TELEGRAM_ID (seu ID numérico do Telegram) na Vercel.");
+  if (!owner) throw new Error("Defina OWNER_TELEGRAM_ID (seu ID numérico do Telegram) no servidor.");
   const bot = await prisma.bot.findUniqueOrThrow({ where: { id: botId } });
   if (bot.module !== "VIDEOS" || !bot.tokenEncrypted) throw new Error("Bot de vídeos sem token configurado.");
-  const api = readApi(bot);
-  const updates = await api.call<Upd[]>("getUpdates", { timeout: 0, limit: 100, allowed_updates: ["message"] });
-  let added = 0;
-  for (const u of updates) if (u.message && (await storeOwnerClip(botId, u.message))) added++;
-  // Confirma a leitura para a fila do Telegram não crescer (continua sem enviar nada).
-  if (updates.length) await api.call("getUpdates", { offset: updates[updates.length - 1].update_id + 1, timeout: 0, limit: 1 });
-  return { read: updates.length, added };
+  const before = await prisma.testClip.count({ where: { botId } });
+  const { pollUpdates } = await import("../telegram/poll");
+  const r = await pollUpdates(botId);
+  if (r.error) throw new Error(`Parei numa mensagem com erro: ${r.error}`);
+  return { read: r.read, added: (await prisma.testClip.count({ where: { botId } })) - before };
 }
 
 // Guarda um vídeo que o PROPRIETÁRIO mandou ao bot no privado. Qualquer outra mensagem é ignorada

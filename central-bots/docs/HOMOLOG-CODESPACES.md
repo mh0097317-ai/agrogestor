@@ -74,3 +74,11 @@ até aprovar.
 **OfertApp (afiliados).** O OfertApp continua cuidando dos afiliados. A Central mostra um cartão somente leitura em
 **Afiliados** se `OFERTAPP_URL` (https) e `OFERTAPP_API_KEY` estiverem nos segredos do servidor. Ela só faz
 `GET /health` e `GET /api/stats`; nada é publicado ou alterado no OfertApp.
+
+## Receber mensagens sem webhook (porta privada)
+
+Com a porta do painel privada, o Telegram não alcança o webhook. Para testar `/start`, `/video`, CNPJ etc.:
+mande a mensagem ao bot no Telegram e, no painel, abra **Bots → (o bot) → Receber mensagens agora**.
+Cada mensagem é tratada como se tivesse chegado pelo webhook (repetidas são ignoradas). Se o bot tiver webhook
+ativo, o Telegram recusa: desligue o webhook na página do bot. Com `TELEGRAM_LIVE_ACTIONS=false`, as respostas
+ficam só **simuladas** (aparecem no histórico, não chegam ao Telegram).
