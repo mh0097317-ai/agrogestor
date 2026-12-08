@@ -9,6 +9,7 @@ import { videoSettings } from "@/lib/config";
 import type { PermissionCheck } from "@/lib/telegram/verify";
 import {
   botEnvironmentAction,
+  pollUpdatesAction,
   addDestinationAction,
   authorizeDestinationAction,
   pauseBotAction,
@@ -74,6 +75,22 @@ export default async function BotPage(props: PageProps<"/bots/[id]">) {
           <Button variant="secondary">Salvar</Button>
         </form>
       </Card>
+
+      {bot.tokenEncrypted && (
+        <Card>
+          <SectionTitle>Receber mensagens agora</SectionTitle>
+          <p className="mb-3 text-sm text-muted">
+            Para testar sem webhook (porta do painel privada): busca no Telegram as mensagens mandadas ao bot (/start, /video, CNPJ, vídeos seus) e trata cada uma.
+            {" "}Com o Modo seguro ligado, as respostas ficam só simuladas.
+          </p>
+          <form action={pollUpdatesAction}>
+            <input type="hidden" name="botId" value={bot.id} />
+            <Button variant="secondary" full>
+              Receber mensagens agora
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <Card>
         <SectionTitle>Token do bot</SectionTitle>

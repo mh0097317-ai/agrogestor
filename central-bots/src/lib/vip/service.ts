@@ -99,6 +99,8 @@ export type PaymentOutcome =
 
 export async function handleSuccessfulPayment(botId: string, fromId: bigint, sp: SuccessfulPayment, now = new Date()): Promise<PaymentOutcome> {
   let outcome: PaymentOutcome;
+  // Lido antes da transação: dentro dela, só o `tx` (uma conexão) é usado.
+  const { vipDest } = await vipBot(botId);
   try {
     outcome = await prisma.$transaction(
       async (tx) => {
@@ -135,7 +137,6 @@ export async function handleSuccessfulPayment(botId: string, fromId: bigint, sp:
           create: { telegramUserId: fromId, botId, environment: order.environment, validUntil: to, status: "ACTIVE" },
           update: { validUntil: to, status: "ACTIVE", accessRemovedAt: null, botId },
         });
-        const { vipDest } = await vipBot(botId);
         const text = extended
           ? `✅ Pagamento confirmado! Seu Passe VIP foi estendido.\nVálido até ${formatLocal(to)} (horário de Brasília).\nSem renovação automática.`
           : `✅ Pagamento confirmado! Seu Passe VIP está ativo.\nVálido até ${formatLocal(to)} (horário de Brasília).\nSem renovação automática.`;

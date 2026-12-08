@@ -14,6 +14,7 @@ import * as cnpj from "@/lib/cnpj/service";
 import * as vip from "@/lib/vip/service";
 import * as aff from "@/lib/affiliates";
 import { verifyBot } from "@/lib/telegram/verify";
+import { pollUpdates } from "@/lib/telegram/poll";
 import type { DriveFile } from "@/lib/drive";
 
 async function run(back: string, fn: () => Promise<string | void>) {
@@ -67,6 +68,16 @@ export async function botEnvironmentAction(f: FormData) {
     const env = s(f, "environment") === "TEST" ? "TEST" : "PRODUCTION";
     await bots.setBotEnvironment(id, env);
     return env === "PRODUCTION" ? "Servidor principal do Telegram selecionado. Verifique de novo." : "Servidor de testes do Telegram selecionado. Verifique de novo.";
+  });
+}
+
+export async function pollUpdatesAction(f: FormData) {
+  const id = s(f, "botId");
+  await run(`/bots/${id}`, async () => {
+    const r = await pollUpdates(id);
+    const resumo = Object.entries(r.kinds).map(([k, n]) => `${k}: ${n}`).join(", ");
+    if (r.error) throw new Error(`Recebi ${r.read}, parei num erro: ${r.error}`);
+    return r.read ? `${r.read} mensagem(ns) recebida(s) e tratada(s) (${resumo}).` : "Nenhuma mensagem nova.";
   });
 }
 
