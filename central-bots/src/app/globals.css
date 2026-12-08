@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #060a13;
+  --color-surface: #0d1422;
+  --color-surface-2: #121b2d;
+  --color-line: #1d2940;
+  --color-ink: #e9eef8;
+  --color-muted: #8b98b0;
+  --color-faint: #5d6a82;
+  --color-brand: #3b82f6;
+  --color-brand-strong: #2563eb;
+  --color-ok: #22c55e;
+  --color-warn: #f59e0b;
+  --color-bad: #ef4444;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  background-image:
+    radial-gradient(1200px 500px at 50% -200px, rgba(59, 130, 246, 0.16), transparent 70%),
+    radial-gradient(600px 300px at 100% 0%, rgba(99, 102, 241, 0.08), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* iOS não dá zoom em campos com fonte >= 16px */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0px);
+}
