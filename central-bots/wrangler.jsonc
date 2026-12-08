@@ -1,0 +1,22 @@
+{
+  // Central de Bots — HOMOLOGAÇÃO no Cloudflare Workers (plano Free).
+  // Segredos (DATABASE_URL, OWNER_EMAIL, APP_ENCRYPTION_KEY, SETUP_CODE) NÃO ficam aqui:
+  // cadastre no painel da Cloudflare (Worker → Settings → Variables and Secrets → tipo Secret).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "central-bots-homolog",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Sem rotas agendadas (cron), sem R2, sem KV, sem domínio próprio.
+  "triggers": { "crons": [] },
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "TELEGRAM_LIVE_ACTIONS": "false",
+    "TELEGRAM_SINGLE_TEST_SEND": "false",
+    "CONSULTAS_CNPJ_ENABLED": "false",
+    "CONSULTAS_TITULAR_ENABLED": "false"
+  }
+}
