@@ -26,19 +26,23 @@ export async function fetchOwnerClips(botId: string) {
   const api = readApi(bot);
   const updates = await api.call<Upd[]>("getUpdates", { timeout: 0, limit: 100, allowed_updates: ["message"] });
   let added = 0;
-  for (const u of updates) {
-    const m = u.message;
-    const v = m?.video ?? (m?.document?.mime_type === "video/mp4" ? m.document : undefined);
-    if (!m || !v || m.chat.type !== "private" || String(m.from?.id) !== owner) continue;
-    const r = await prisma.testClip.createMany({
-      data: [{ botId, fileId: v.file_id, fileUniqueId: v.file_unique_id, durationSec: v.duration, sizeBytes: v.file_size, mimeType: v.mime_type, caption: m.caption?.slice(0, 200), receivedAt: new Date(m.date * 1000) }],
-      skipDuplicates: true,
-    });
-    added += r.count;
-  }
+  for (const u of updates) if (u.message && (await storeOwnerClip(botId, u.message))) added++;
   // Confirma a leitura para a fila do Telegram não crescer (continua sem enviar nada).
   if (updates.length) await api.call("getUpdates", { offset: updates[updates.length - 1].update_id + 1, timeout: 0, limit: 1 });
   return { read: updates.length, added };
+}
+
+// Guarda um vídeo que o PROPRIETÁRIO mandou ao bot no privado. Qualquer outra mensagem é ignorada
+// sem gravar nada. Usado pela leitura (getUpdates) e pelo webhook.
+export async function storeOwnerClip(botId: string, m: NonNullable<Upd["message"]>): Promise<boolean> {
+  const owner = ownerTelegramId();
+  const v = m.video ?? (m.document?.mime_type === "video/mp4" ? m.document : undefined);
+  if (!owner || !v || m.chat.type !== "private" || String(m.from?.id) !== owner) return false;
+  const r = await prisma.testClip.createMany({
+    data: [{ botId, fileId: v.file_id, fileUniqueId: v.file_unique_id, durationSec: v.duration, sizeBytes: v.file_size, mimeType: v.mime_type, caption: m.caption?.slice(0, 200), receivedAt: new Date(m.date * 1000) }],
+    skipDuplicates: true,
+  });
+  return r.count > 0;
 }
 
 export async function singleTestStatus(botId: string) {

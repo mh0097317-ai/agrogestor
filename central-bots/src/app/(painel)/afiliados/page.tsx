@@ -5,6 +5,7 @@ import { flash } from "@/lib/flash";
 import { Badge, BotStatusBadge, Button, Card, Empty, Field, Flash, inputClass, PageHeader, SectionTitle, buttonClass, type Tone } from "@/components/ui";
 import { formatLocal } from "@/lib/videos/slots";
 import { AFFILIATE_LABEL } from "@/lib/affiliates";
+import { OfertAppCard } from "@/components/ofertapp-card";
 import { approveLinkAction, confirmPriceAction, domainsAction, importLinksAction, pauseLinkAction } from "@/app/actions/painel";
 
 const ST: Record<string, { l: string; t: Tone }> = {
@@ -26,16 +27,17 @@ export default async function AfiliadosPage(props: PageProps<"/afiliados">) {
   const bot = await prisma.bot.findFirst({ where: { module: "AFILIADOS" }, include: { allowedDomains: true, destinations: true }, orderBy: { createdAt: "asc" } });
   if (!bot) {
     return (
-      <>
+      <div className="space-y-4">
         <PageHeader title="Afiliados" subtitle="Bot e canal separados" />
         <Flash ok={ok} erro={erro} />
+        <OfertAppCard />
         <Card>
-          <Empty>Nenhum bot de afiliados cadastrado.</Empty>
+          <Empty>Nenhum bot de afiliados cadastrado aqui (opcional: o OfertApp já cuida dos afiliados).</Empty>
           <Link href="/bots" className={`${buttonClass("primary", "md", true)} mt-4`}>
             Cadastrar bot de afiliados
           </Link>
         </Card>
-      </>
+      </div>
     );
   }
   const links = await prisma.affiliateLink.findMany({ where: { botId: bot.id }, orderBy: { createdAt: "desc" }, take: 40 });
@@ -44,6 +46,7 @@ export default async function AfiliadosPage(props: PageProps<"/afiliados">) {
     <div className="space-y-4">
       <PageHeader title="Afiliados" subtitle="Importe, revise, agende e pause. Nada sai sem a sua aprovação." />
       <Flash ok={ok} erro={erro} />
+      <OfertAppCard />
       <Card>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

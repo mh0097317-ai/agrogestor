@@ -9,7 +9,8 @@ import { videoSettings } from "@/lib/config";
 import { driveConfigured } from "@/lib/drive";
 import { singleTestStatus, ownerTelegramId } from "@/lib/videos/single-test";
 import { singleTestSendEnabled } from "@/lib/telegram/gate";
-import { importDriveAction, importManifestAction, moveVideoAction, pauseBotAction, pauseVideoAction, resolvePostAction, fetchTestClipsAction, sendTestClipAction } from "@/app/actions/painel";
+import { importDriveAction, importManifestAction, moveVideoAction, pauseBotAction, pauseVideoAction, resolvePostAction, fetchTestClipsAction, sendTestClipAction, addLibraryAction, libraryActiveAction, libraryMoveAction } from "@/app/actions/painel";
+import { privateVideoStats } from "@/lib/videos/private";
 
 const SAMPLE = JSON.stringify(
   [
@@ -40,6 +41,9 @@ export default async function VideosPage(props: PageProps<"/videos">) {
   }
   const s = videoSettings(bot.settings);
   const single = await singleTestStatus(bot.id);
+  const lib = await privateVideoStats(bot.id);
+  const inLib = new Set(lib.library.map((v) => v.fileUniqueId));
+  const newClips = single.clips.filter((c) => !inLib.has(c.fileUniqueId));
   const [batches, queue, free, review, history] = await Promise.all([
     prisma.importBatch.findMany({ where: { botId: bot.id }, orderBy: { createdAt: "desc" }, take: 6, include: { _count: { select: { videos: true } } } }),
     prisma.video.findMany({
@@ -244,6 +248,74 @@ export default async function VideosPage(props: PageProps<"/videos">) {
         )}
       </Card>
 
+      <Card>
+        <SectionTitle>Vídeos no privado do bot</SectionTitle>
+        <p className="mb-3 text-xs text-muted">
+          Cada pessoa pede com /video no privado do bot. As {s.freeCount} primeiras são grátis; depois precisa do Passe VIP. Os vídeos saem protegidos (sem encaminhar ou salvar).
+          {" "}Com o Modo seguro ligado, nada sai: as entregas ficam como simuladas.
+        </p>
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          <Stat label="Pessoas" value={lib.viewers} />
+          <Stat label="Grátis" value={lib.freeViews} />
+          <Stat label="Com passe" value={lib.paidViews} />
+        </div>
+        {lib.library.length ? (
+          lib.library.map((v, i) => (
+            <Row key={v.id}>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">
+                  {i + 1}. {v.caption?.slice(0, 40) || "Vídeo sem legenda"}
+                </div>
+                <div className="text-xs text-muted">
+                  {v.durationSec ?? "?"}s · {v._count.views} entrega(s) {v.active ? "" : "· pausado"}
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                {(["up", "down"] as const).map((d) => (
+                  <form key={d} action={libraryMoveAction}>
+                    <input type="hidden" name="videoId" value={v.id} />
+                    <input type="hidden" name="dir" value={d} />
+                    <Button variant="ghost" size="sm" aria-label={d === "up" ? "Subir" : "Descer"}>
+                      {d === "up" ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                    </Button>
+                  </form>
+                ))}
+                <form action={libraryActiveAction}>
+                  <input type="hidden" name="videoId" value={v.id} />
+                  <input type="hidden" name="active" value={v.active ? "0" : "1"} />
+                  <Button variant="ghost" size="sm" aria-label={v.active ? "Pausar" : "Reativar"}>
+                    {v.active ? <Pause size={16} /> : <Play size={16} />}
+                  </Button>
+                </form>
+              </div>
+            </Row>
+          ))
+        ) : (
+          <Empty>Biblioteca vazia. Mande vídeos ao bot no privado e adicione abaixo.</Empty>
+        )}
+        <div className="mt-4 border-t border-line/70 pt-3">
+          <form action={fetchTestClipsAction} className="mb-3">
+            <input type="hidden" name="botId" value={bot.id} />
+            <Button variant="secondary" full>
+              Buscar vídeos que eu mandei ao bot
+            </Button>
+          </form>
+          {newClips.length ? (
+            <form action={addLibraryAction} className="space-y-3">
+              <select name="clipId" className={inputClass}>
+                {newClips.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {formatLocal(c.receivedAt, s.timezone)} · {c.durationSec ?? "?"}s{c.caption ? ` · ${c.caption.slice(0, 30)}` : ""}
+                  </option>
+                ))}
+              </select>
+              <Button full>Adicionar à biblioteca</Button>
+            </form>
+          ) : (
+            <p className="text-xs text-muted">Nenhum vídeo novo recebido.</p>
+          )}
+        </div>
+      </Card>
       <Card>
         <SectionTitle>Envio único de validação</SectionTitle>
         <div className="mb-3 space-y-1 text-sm text-muted">

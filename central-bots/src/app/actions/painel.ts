@@ -9,6 +9,8 @@ import { redact } from "@/lib/crypto";
 import * as bots from "@/lib/bots";
 import * as videos from "@/lib/videos/service";
 import * as single from "@/lib/videos/single-test";
+import * as priv from "@/lib/videos/private";
+import * as cnpj from "@/lib/cnpj/service";
 import * as vip from "@/lib/vip/service";
 import * as aff from "@/lib/affiliates";
 import { verifyBot } from "@/lib/telegram/verify";
@@ -209,6 +211,43 @@ export async function sendTestClipAction(f: FormData) {
     return r === "simulado"
       ? "Envio único desligado no servidor: registrado como SIMULADO, nada saiu."
       : "Vídeo enviado ao grupo de TESTE. O envio único deste grupo foi usado.";
+  });
+}
+
+// ─────────── Vídeos no privado (3 grátis) ───────────
+
+export async function addLibraryAction(f: FormData) {
+  await run("/videos", async () => {
+    await priv.addToLibrary(s(f, "clipId"));
+    return "Vídeo adicionado à biblioteca. Nada foi enviado.";
+  });
+}
+
+export async function libraryActiveAction(f: FormData) {
+  await run("/videos", async () => {
+    const on = s(f, "active") === "1";
+    await priv.setLibraryActive(s(f, "videoId"), on);
+    return on ? "Vídeo reativado." : "Vídeo pausado: não será entregue.";
+  });
+}
+
+export async function libraryMoveAction(f: FormData) {
+  await run("/videos", async () => {
+    await priv.moveLibraryVideo(s(f, "videoId"), s(f, "dir") === "up" ? "up" : "down");
+  });
+}
+
+// ─────────── Consultas (CNPJ) ───────────
+
+export async function cnpjPlanAction(f: FormData) {
+  await run("/consultas", async () => {
+    const price = s(f, "priceStars");
+    await cnpj.setCreditPlan(s(f, "botId"), {
+      priceStars: price ? Number(price) : null,
+      packSize: Number(s(f, "packSize")),
+      freeCount: Number(s(f, "freeCount")),
+    });
+    return price ? "Plano salvo." : "Plano salvo sem preço: venda fechada.";
   });
 }
 

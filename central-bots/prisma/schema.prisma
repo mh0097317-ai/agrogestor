@@ -495,3 +495,90 @@ model TestSend {
   error         String?
   createdAt     DateTime @default(now())
 }
+
+// ─────────── Vídeos no privado (formato b): 3 grátis por pessoa, depois Passe ───────────
+
+model LibraryVideo {
+  id           String   @id @default(cuid())
+  botId        String
+  fileId       String // file_id do Telegram (vídeo que o dono mandou ao bot)
+  fileUniqueId String
+  caption      String?
+  durationSec  Int?
+  position     Int
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  views VideoView[]
+
+  @@unique([botId, fileUniqueId])
+  @@index([botId, position])
+}
+
+// Cada pessoa recebe cada vídeo no máximo uma vez (chave única).
+model VideoView {
+  id             String       @id @default(cuid())
+  botId          String
+  telegramUserId BigInt
+  videoId        String
+  video          LibraryVideo @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  free           Boolean
+  status         String // RESERVED | SENT | SIMULATED | UNCERTAIN | FAILED
+  messageId      String?
+  error          String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([botId, telegramUserId, videoId])
+  @@index([botId, telegramUserId])
+}
+
+// ─────────── Consulta de CNPJ (bot separado): 3 grátis, depois pacote de créditos ───────────
+
+model CreditPlan {
+  botId       String   @id
+  priceStars  Int? // sem preço padrão: precisa ser configurado no painel
+  packSize    Int      @default(10)
+  freeCount   Int      @default(3)
+  title       String   @default("Pacote de consultas de CNPJ")
+  description String   @default("Créditos para consultar dados públicos de empresas (CNPJ). Sem renovação automática.")
+  updatedAt   DateTime @updatedAt
+}
+
+model CreditBalance {
+  botId          String
+  telegramUserId BigInt
+  freeUsed       Int      @default(0)
+  credits        Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@id([botId, telegramUserId])
+}
+
+model CreditOrder {
+  id                      String      @id @default(cuid())
+  payload                 String      @unique // "cnpj:<aleatório>"
+  botId                   String
+  telegramUserId          BigInt
+  amountStars             Int
+  packSize                Int
+  status                  OrderStatus @default(CREATED)
+  telegramPaymentChargeId String?     @unique
+  rejectReason            String?
+  createdAt               DateTime    @default(now())
+  paidAt                  DateTime?
+  refundedAt              DateTime?
+
+  @@index([telegramUserId])
+}
+
+model CnpjLookup {
+  id             String   @id @default(cuid())
+  botId          String
+  telegramUserId BigInt
+  cnpj           String // dado de empresa, não de pessoa
+  charge         String // FREE | CREDIT | NONE
+  ok             Boolean
+  createdAt      DateTime @default(now())
+
+  @@index([botId, telegramUserId])
+}

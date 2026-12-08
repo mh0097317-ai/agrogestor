@@ -52,3 +52,25 @@ github.com/codespaces → `…` → **Stop codespace** (para de gastar cota). Pa
 4. Grupo de teste: crie um grupo **privado** (sem @), adicione o bot como **administrador** com
    permissão de *postar/enviar mensagens*. Em **Destinos**, cadastre o ID do grupo (-100…) como *Teste*,
    **Autorize** e **Verifique** de novo. Todas as permissões obrigatórias devem ficar verdes.
+
+## Vídeos no privado, bot de CNPJ e OfertApp (tudo desligado por padrão)
+
+**Vídeos no privado (formato b).** Cada pessoa manda `/video` (ou `/proximo`) no privado do bot de vídeos.
+As 3 primeiras entregas são grátis; da 4ª em diante precisa do Passe VIP ativo (o mesmo do grupo, em Stars).
+Os vídeos saem com `protect_content` (sem encaminhar/salvar). Com `TELEGRAM_LIVE_ACTIONS=false` toda entrega
+fica **SIMULADA** e conta no limite — isso **não é teste real**.
+
+Montar a biblioteca: mande o vídeo ao bot no privado (só a conta `OWNER_TELEGRAM_ID` é aceita), em **Vídeos →
+Vídeos no privado do bot** toque *Buscar vídeos que eu mandei ao bot* e depois *Adicionar à biblioteca*.
+Dá para reordenar e pausar.
+
+**Bot de CNPJ (outro bot no Telegram).** Cadastre em Bots um bot do módulo **Consultas** (token próprio, separado
+do de vídeos). A pessoa manda um CNPJ; recebe razão social, situação, abertura, atividade e município (fonte:
+BrasilAPI/Receita). **Sócios não aparecem** e mensagens com CPF são recusadas. 3 consultas grátis por pessoa,
+depois pacote de créditos em Stars (`/comprar`, `/saldo`). CNPJ não encontrado ou fonte fora do ar não desconta.
+Configure preço/pacote/grátis em **Consultas**. Só funciona com `CONSULTAS_CNPJ_ENABLED=true` — mantenha `false`
+até aprovar.
+
+**OfertApp (afiliados).** O OfertApp continua cuidando dos afiliados. A Central mostra um cartão somente leitura em
+**Afiliados** se `OFERTAPP_URL` (https) e `OFERTAPP_API_KEY` estiverem nos segredos do servidor. Ela só faz
+`GET /health` e `GET /api/stats`; nada é publicado ou alterado no OfertApp.
